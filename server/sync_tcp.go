@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-func readCommand(c net.Conn) (*core.RedisCmd, error){
+func readCommand(c io.ReadWriter) (*core.RedisCmd, error){
 	var buf []byte = make([]byte, 512)
 	n, err := c.Read(buf[:])
 	if err != nil{
@@ -30,11 +30,11 @@ func readCommand(c net.Conn) (*core.RedisCmd, error){
 	}, nil
 }
 
-func respondError(err error, c net.Conn){
+func respondError(err error, c io.ReadWriter){
 	c.Write([]byte(fmt.Sprintf("-%s\r\n", err)))
 }
 
-func respond(cmd *core.RedisCmd, c net.Conn){
+func respond(cmd *core.RedisCmd, c io.ReadWriter){
 	err := core.EvalAndRespond(cmd, c)
 	if err != nil{
 		respondError(err, c)
@@ -50,19 +50,19 @@ func RunSyncTCPServer(){
 	lsnr, err := net.Listen("tcp", config.Host+":"+strconv.Itoa(config.Port))
 
 	if err != nil{
-		panic(err)
+		log.Println("err", err)
+		return
 	}
 	
 	for{
 		// blocking call : waiting for the new client to connect
 		c, err := lsnr.Accept()
 		if err != nil{
-			panic(err)
+			log.Println("err", err)
 		}
 
 		// increment the number of concurrent clients
 		con_clients += 1
-		log.Println("Client connected with address:", c.RemoteAddr(), "Concurrent Clients", con_clients)
 
 		for{
 			// over the socket, continuously read the command and print it out
@@ -71,12 +71,10 @@ func RunSyncTCPServer(){
 			if err != nil{
 				c.Close()
 				con_clients -= 1
-				log.Println("Client disconnected", c.RemoteAddr(), "Concurrent Clients", con_clients)
 
 				if err == io.EOF{
 					break
 				}
-				log.Println("err", err)
 			}
 			respond(cmd, c)
 		}

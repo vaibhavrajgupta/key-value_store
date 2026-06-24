@@ -17,5 +17,5 @@ func setupFlags(){
 func main(){
 	setupFlags()
 	log.Println("Store is starting.....")
-	server.RunSyncTCPServer()
+	server.RunAsyncTCPServer()
 }
